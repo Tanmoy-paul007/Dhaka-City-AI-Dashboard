@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Dhaka City AI — Intelligent Urban Dashboard{% endblock %}
+{% block content %}
+
+<div class="page-hero" style="text-align:center;border:none;padding-bottom:2rem;margin-bottom:3rem;">
+  <div class="hero-eyebrow" style="justify-content:center;">Urban Intelligence Platform</div>
+  <h1 style="font-size:3.2rem;margin-bottom:0.8rem;">Dhaka <span>City</span> AI Dashboard</h1>
+  <p style="max-width:560px;margin:0 auto 1.5rem;font-size:1rem;color:var(--ivory-dim);">
+    Area-based predictions for Dhaka city — traffic, air, flood, energy, crime &amp; more<br>with future forecasting up to 100 years ahead
+  </p>
+  <div class="hero-meta" style="justify-content:center;">
+    <span class="hero-tag green">● 10 ML Models Live</span>
+    <span class="hero-tag">16 City Areas</span>
+    <span class="hero-tag">10,000 Training Rows</span>
+    <span class="hero-tag">20-Year Forecast</span>
+  </div>
+</div>
+
+<!-- Model accuracy strip -->
+<div class="g4" style="margin-bottom:2.5rem;">
+  {% for key,name,mk,label in [('traffic','Traffic','accuracy','ACC'),('air_quality','Air Quality','r2','R²'),('flood','Flood Risk','accuracy','ACC'),('travel_comfort','Comfort','r2','R²')] %}
+  <div class="card" style="text-align:center;padding:1.2rem;">
+    <div style="font-family:var(--font-mono);font-size:0.62rem;letter-spacing:2px;color:var(--text-dim);margin-bottom:0.3rem;">{{ name.upper() }}</div>
+    <div style="font-family:var(--font-display);font-size:2rem;font-weight:700;color:var(--sage-light);">{{ metrics.get(key,{}).get(mk,'--') }}%</div>
+    <div style="font-size:0.65rem;color:var(--text-dim);font-family:var(--font-mono);">{{ label }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Module cards -->
+<div class="g-auto" style="margin-bottom:3rem;">
+
+  <a href="/traffic" class="mod-card fade-up fade-up-d1" style="--mc:#c8962a;">
+    <span class="mod-icon">🚦</span>
+    <div class="mod-badge">{{ metrics.get('traffic',{}).get('accuracy','--') }}% ACC</div>
+    <div class="mod-name">Traffic Prediction</div>
+    <div class="mod-desc">Area-based congestion, route planning, road avoidance &amp; 20-year traffic forecast</div>
+  </a>
+
+  <a href="/air_quality" class="mod-card fade-up fade-up-d1" style="--mc:#6b9e7a;">
+    <span class="mod-icon">🌫️</span>
+    <div class="mod-badge">{{ metrics.get('air_quality',{}).get('r2','--') }}% R²</div>
+    <div class="mod-name">Air Quality</div>
+    <div class="mod-desc">AQI by area, pollution hotspots, safe outdoor hours &amp; long-term air trend</div>
+  </a>
+
+  <a href="/flood" class="mod-card fade-up fade-up-d1" style="--mc:#5a8fb5;">
+    <span class="mod-icon">🌊</span>
+    <div class="mod-badge">{{ metrics.get('flood',{}).get('accuracy','--') }}% ACC</div>
+    <div class="mod-name">Flood Risk</div>
+    <div class="mod-desc">Flood-prone zone mapping, drain analysis &amp; future flood risk projection</div>
+  </a>
+
+  <a href="/energy" class="mod-card fade-up fade-up-d2" style="--mc:#d4882a;">
+    <span class="mod-icon">⚡</span>
+    <div class="mod-badge">{{ metrics.get('energy',{}).get('r2','--') }}% R²</div>
+    <div class="mod-name">Energy Demand</div>
+    <div class="mod-desc">Peak demand by area, outage risk zones &amp; future energy planning</div>
+  </a>
+
+  <a href="/waste" class="mod-card fade-up fade-up-d2" style="--mc:#b87c45;">
+    <span class="mod-icon">🗑️</span>
+    <div class="mod-badge">{{ metrics.get('waste',{}).get('accuracy','--') }}% ACC</div>
+    <div class="mod-name">Waste Management</div>
+    <div class="mod-desc">Bin overflow alerts by area, collection priority &amp; waste growth forecast</div>
+  </a>
+
+  <a href="/emergency" class="mod-card fade-up fade-up-d2" style="--mc:#c45a4a;">
+    <span class="mod-icon">🚨</span>
+    <div class="mod-badge">{{ metrics.get('emergency',{}).get('r2','--') }}% R²</div>
+    <div class="mod-name">Emergency Response</div>
+    <div class="mod-desc">ETA prediction, critical zones, hour-of-day risk &amp; infrastructure planning</div>
+  </a>
+
+  <a href="/water_leak" class="mod-card fade-up fade-up-d3" style="--mc:#5a8fb5;">
+    <span class="mod-icon">💧</span>
+    <div class="mod-badge">{{ metrics.get('water_leak',{}).get('accuracy','--') }}% ACC</div>
+    <div class="mod-name">Water Leakage</div>
+    <div class="mod-desc">Pipeline risk by area, pipe age analysis &amp; long-term infrastructure forecast</div>
+  </a>
+
+  <a href="/crime" class="mod-card fade-up fade-up-d3" style="--mc:#9b6dff;">
+    <span class="mod-icon">🔍</span>
+    <div class="mod-badge">{{ metrics.get('crime',{}).get('r2','--') }}% R²</div>
+    <div class="mod-name">Crime Prediction</div>
+    <div class="mod-desc">Crime rate mapping by area, time-of-day risk &amp; safe zone identification</div>
+  </a>
+
+  <a href="/travel_comfort" class="mod-card fade-up fade-up-d3" style="--mc:#6b9e7a;">
+    <span class="mod-icon">🧭</span>
+    <div class="mod-badge">{{ metrics.get('travel_comfort',{}).get('r2','--') }}% R²</div>
+    <div class="mod-name">Travel Comfort</div>
+    <div class="mod-desc">0–100 comfort score by area &amp; time, best travel windows, livability ranking</div>
+  </a>
+
+  <a href="/area_risk" class="mod-card fade-up fade-up-d3" style="--mc:#c45a4a;">
+    <span class="mod-icon">🗺️</span>
+    <div class="mod-badge">{{ metrics.get('area_risk',{}).get('r2','--') }}% R²</div>
+    <div class="mod-name">Area Risk Score</div>
+    <div class="mod-desc">Composite 0–100 risk combining all factors, safest areas &amp; living recommendations</div>
+  </a>
+
+  <a href="/dashboard" class="mod-card fade-up fade-up-d3" style="--mc:#c8962a;grid-column:span 2;">
+    <span class="mod-icon">📊</span>
+    <div class="mod-name">Full City Dashboard</div>
+    <div class="mod-desc">Enter area + conditions → All 10 models run simultaneously. See complete city status, area comparison, and unified analysis at a glance.</div>
+  </a>
+
+</div>
+
+<!-- How it works -->
+<div class="section-divider">How It Works</div>
+<div class="g3" style="margin-bottom:2rem;">
+  {% for step,title,desc in [('01','Select Your Area','Pick any of the 16 Dhaka city areas. Each model adapts predictions to local characteristics.'),('02','Input Conditions','Enter real-time data like vehicle count, rainfall, temperature or time of day.'),('03','See Area Analysis','Get predictions, area comparisons, route recommendations and 20-year future forecasts.')] %}
+  <div class="card">
+    <div style="font-family:var(--font-display);font-size:2.5rem;font-weight:900;color:var(--gold);opacity:0.3;line-height:1;margin-bottom:0.5rem;">{{ step }}</div>
+    <div style="font-family:var(--font-display);font-size:1rem;font-weight:600;color:var(--text-bright);margin-bottom:0.4rem;">{{ title }}</div>
+    <div style="font-size:0.83rem;color:var(--text-dim);">{{ desc }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+{% endblock %}

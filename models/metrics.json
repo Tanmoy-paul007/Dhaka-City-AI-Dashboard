@@ -1,0 +1,209 @@
+{
+  "traffic": {
+    "type": "classification",
+    "accuracy": 100.0,
+    "cv_mean": 100.0,
+    "cv_std": 0.0,
+    "best_params": {
+      "max_depth": 10,
+      "min_samples_split": 2,
+      "n_estimators": 100
+    },
+    "classes": [
+      "High",
+      "Low",
+      "Medium"
+    ],
+    "feature_importance": {
+      "vehicle_count": 0.9675,
+      "avg_speed_kmph": 0.0047,
+      "accident_count": 0.0016,
+      "signal_delay_sec": 0.0044,
+      "delay_minutes": 0.0046,
+      "temperature": 0.0048,
+      "humidity": 0.0045,
+      "rainfall_mm": 0.004,
+      "hour": 0.0025,
+      "day_of_week": 0.0014
+    },
+    "train_time_s": 12.5
+  },
+  "air_quality": {
+    "type": "regression",
+    "r2": 99.8,
+    "mae": 1.296,
+    "best_params": {
+      "max_depth": null,
+      "n_estimators": 200
+    },
+    "feature_importance": {
+      "pm25": 0.5704,
+      "pm10": 0.4234,
+      "no2": 0.0041,
+      "so2": 0.0006,
+      "co_level": 0.0003,
+      "ozone_level": 0.0002,
+      "temperature": 0.0003,
+      "humidity": 0.0003,
+      "wind_speed": 0.0003,
+      "vehicle_count": 0.0003
+    },
+    "train_time_s": 27.6
+  },
+  "flood": {
+    "type": "classification",
+    "accuracy": 97.75,
+    "cv_mean": 97.42,
+    "best_params": {
+      "max_depth": 20,
+      "n_estimators": 200
+    },
+    "classes": [
+      "High",
+      "Low",
+      "Medium"
+    ],
+    "feature_importance": {
+      "rainfall_mm": 0.3473,
+      "river_level": 0.0199,
+      "drain_blockage_percent": 0.3867,
+      "water_depth_cm": 0.1928,
+      "temperature": 0.017,
+      "humidity": 0.018,
+      "wind_speed": 0.0182
+    },
+    "train_time_s": 9.0
+  },
+  "energy": {
+    "type": "regression",
+    "r2": -0.56,
+    "mae": 988.573,
+    "best_params": {
+      "max_depth": 10,
+      "n_estimators": 200
+    },
+    "feature_importance": {
+      "temperature": 0.1719,
+      "humidity": 0.1762,
+      "hour": 0.0921,
+      "day_of_week": 0.0505,
+      "vehicle_count": 0.1616,
+      "transformer_load_percent": 0.169,
+      "renewable_energy_usage_percent": 0.1788
+    },
+    "train_time_s": 14.8
+  },
+  "waste": {
+    "type": "classification",
+    "accuracy": 99.7,
+    "cv_mean": 99.82,
+    "best_params": {
+      "clf__C": 10,
+      "clf__max_iter": 300
+    },
+    "classes": [
+      "No Overflow",
+      "Overflow"
+    ],
+    "train_time_s": 0.2
+  },
+  "emergency": {
+    "type": "regression",
+    "r2": -1.33,
+    "mae": 6.81,
+    "best_params": {
+      "max_depth": 10,
+      "n_estimators": 200
+    },
+    "feature_importance": {
+      "nearest_hospital_distance_km": 0.1733,
+      "nearest_fire_station_distance_km": 0.1737,
+      "nearest_police_station_distance_km": 0.1647,
+      "active_incident_count": 0.0648,
+      "vehicle_count": 0.1613,
+      "rainfall_mm": 0.1629,
+      "hour": 0.0993
+    },
+    "train_time_s": 14.4
+  },
+  "water_leak": {
+    "type": "classification",
+    "accuracy": 97.45,
+    "cv_mean": 98.06,
+    "best_params": {
+      "max_depth": 20,
+      "n_estimators": 100
+    },
+    "classes": [
+      "High",
+      "Low",
+      "Medium"
+    ],
+    "feature_importance": {
+      "water_pipe_age_years": 0.8718,
+      "water_pressure": 0.0391,
+      "maintenance_history_count": 0.0529,
+      "rainfall_mm": 0.0176,
+      "temperature": 0.0186
+    },
+    "train_time_s": 4.9
+  },
+  "crime": {
+    "type": "regression",
+    "r2": -1.43,
+    "mae": 25.289,
+    "best_params": {
+      "max_depth": 10,
+      "n_estimators": 200
+    },
+    "feature_importance": {
+      "temperature": 0.2082,
+      "hour": 0.1113,
+      "day_of_week": 0.0675,
+      "cctv_coverage_percent": 0.2348,
+      "vehicle_count": 0.1885,
+      "theft_count": 0.1068,
+      "assault_count": 0.0829
+    },
+    "train_time_s": 11.6
+  },
+  "travel_comfort": {
+    "type": "regression",
+    "r2": 99.78,
+    "mae": 0.278,
+    "best_params": {
+      "max_depth": 20,
+      "n_estimators": 200
+    },
+    "feature_importance": {
+      "temperature": 0.0003,
+      "humidity": 0.0003,
+      "rainfall_mm": 0.0331,
+      "aqi": 0.0482,
+      "vehicle_count": 0.6173,
+      "accident_count": 0.0002,
+      "visibility_km": 0.3002,
+      "wind_speed": 0.0003
+    },
+    "train_time_s": 15.8
+  },
+  "area_risk": {
+    "type": "regression",
+    "r2": 97.27,
+    "mae": 1.413,
+    "best_params": {
+      "max_depth": 20,
+      "n_estimators": 200
+    },
+    "feature_importance": {
+      "aqi": 0.0313,
+      "water_depth_cm": 0.011,
+      "crime_rate": 0.5041,
+      "emergency_eta_minutes": 0.3942,
+      "vehicle_count": 0.0034,
+      "rainfall_mm": 0.054,
+      "accident_count": 0.002
+    },
+    "train_time_s": 14.6
+  }
+}

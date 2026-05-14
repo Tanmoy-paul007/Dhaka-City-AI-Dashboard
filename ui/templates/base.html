@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dhaka City AI{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;900&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  {% block extra_head %}{% endblock %}
+  <style>
+    /* Live clock styles */
+    .nav-clock {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      margin-left: auto;
+      padding-left: 1.2rem;
+      flex-shrink: 0;
+      border-left: 1px solid var(--border-warm);
+    }
+    .nav-clock-time {
+      font-family: var(--font-mono, 'DM Mono', monospace);
+      font-size: 1.05rem;
+      font-weight: 500;
+      color: #e8b84b;
+      letter-spacing: 1.5px;
+      line-height: 1;
+      text-shadow: 0 0 18px rgba(232,184,75,0.45);
+    }
+    .nav-clock-date {
+      font-family: var(--font-mono, 'DM Mono', monospace);
+      font-size: 0.62rem;
+      color: #7a6a58;
+      letter-spacing: 1px;
+      margin-top: 0.18rem;
+      text-transform: uppercase;
+    }
+    .nav-clock-dot {
+      display: inline-block;
+      width: 6px; height: 6px;
+      background: #6b9e7a;
+      border-radius: 50%;
+      margin-right: 5px;
+      animation: livepulse 1.8s infinite;
+      vertical-align: middle;
+      margin-bottom: 1px;
+    }
+    @keyframes livepulse {
+      0%,100% { opacity:1; transform:scale(1); }
+      50%      { opacity:0.4; transform:scale(1.4); }
+    }
+    /* Brand rename */
+    .nav-brand-dhaka { color: #c8962a; font-family: 'Playfair Display', serif; font-size: 1.25rem; font-weight: 700; text-decoration: none; letter-spacing: 0.3px; text-shadow: 0 0 24px rgba(200,150,42,0.35); white-space: nowrap; margin-right: 1.5rem; }
+    .nav-brand-dhaka em { color: #f0e6d3; font-style: normal; }
+    .nav-brand-dhaka sup { font-size: 0.52rem; font-family: 'DM Mono', monospace; color: #7a6a58; letter-spacing: 2px; vertical-align: super; font-style: normal; }
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/" class="nav-brand-dhaka">Dhaka<em> City</em> <sup>AI</sup></a>
+  <ul class="nav-tabs">
+    <li><a href="/" {% if request.endpoint=='index' %}class="active"{% endif %}>🏠 Home</a></li>
+    <li><a href="/traffic" {% if request.endpoint=='traffic' %}class="active"{% endif %}>🚦 Traffic</a></li>
+    <li><a href="/air_quality" {% if request.endpoint=='air_quality' %}class="active"{% endif %}>🌫 Air Quality</a></li>
+    <li><a href="/flood" {% if request.endpoint=='flood' %}class="active"{% endif %}>🌊 Flood</a></li>
+    <li><a href="/energy" {% if request.endpoint=='energy' %}class="active"{% endif %}>⚡ Energy</a></li>
+    <li><a href="/waste" {% if request.endpoint=='waste' %}class="active"{% endif %}>🗑 Waste</a></li>
+    <li><a href="/emergency" {% if request.endpoint=='emergency' %}class="active"{% endif %}>🚨 Emergency</a></li>
+    <li><a href="/water_leak" {% if request.endpoint=='water_leak' %}class="active"{% endif %}>💧 Water</a></li>
+    <li><a href="/crime" {% if request.endpoint=='crime' %}class="active"{% endif %}>🔍 Crime</a></li>
+    <li><a href="/travel_comfort" {% if request.endpoint=='travel_comfort' %}class="active"{% endif %}>🧭 Comfort</a></li>
+    <li><a href="/area_risk" {% if request.endpoint=='area_risk' %}class="active"{% endif %}>🗺 Risk</a></li>
+    <li><a href="/dashboard" {% if request.endpoint=='dashboard' %}class="active"{% endif %}>📊 Dashboard</a></li>
+  </ul>
+
+  <!-- Live Date & Time Clock -->
+  <div class="nav-clock">
+    <div class="nav-clock-time" id="navClock">00:00:00</div>
+    <div class="nav-clock-date"><span class="nav-clock-dot"></span><span id="navDate">—</span></div>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  {% block content %}{% endblock %}
+</div>
+
+<script src="{{ url_for('static', filename='js/sc.js') }}"></script>
+
+<!-- Live Clock Script — runs on every page -->
+<script>
+(function() {
+  const DAYS   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function tick() {
+    const now  = new Date();
+    const h    = pad(now.getHours());
+    const m    = pad(now.getMinutes());
+    const s    = pad(now.getSeconds());
+    const day  = DAYS[now.getDay()];
+    const date = now.getDate();
+    const mon  = MONTHS[now.getMonth()];
+    const yr   = now.getFullYear();
+
+    const clockEl = document.getElementById('navClock');
+    const dateEl  = document.getElementById('navDate');
+    if (clockEl) clockEl.textContent = `${h}:${m}:${s}`;
+    if (dateEl)  dateEl.textContent  = `${day}, ${date} ${mon} ${yr}`;
+  }
+
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

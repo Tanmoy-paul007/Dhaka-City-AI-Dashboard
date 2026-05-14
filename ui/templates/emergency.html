@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Emergency ETA · Dhaka City AI{% endblock %}
+{% block content %}
+
+<div class="page-hero">
+  <div class="hero-eyebrow">Module 06 — Prediction &amp; Forecasting</div>
+  <h1>Emergency ETA <span>Response</span></h1>
+  <div class="hero-meta">
+    <span class="hero-tag green">✓ {{ metrics.get('r2','--') }}% R²</span>
+    <span class="hero-tag">16 City Areas</span>
+    <span class="hero-tag">20-Year Forecast</span>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-label">Select City Area</div>
+  <div class="area-selector" id="areaPills">
+    {% for area in areas %}
+    <div class="area-pill {% if loop.first %}selected{% endif %}" onclick="selectArea(this,'{{area}}')">{{ area }}</div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="g2">
+  <div class="card">
+    <div class="card-label">Input Parameters</div>
+    <div class="form-grid">
+<div class="form-group"><label>Hospital (km)</label><input type="number" id="nearest_hospital_distance_km" value="3.5" step="any"></div>
+<div class="form-group"><label>Fire Station (km)</label><input type="number" id="nearest_fire_station_distance_km" value="5" step="any"></div>
+<div class="form-group"><label>Police (km)</label><input type="number" id="nearest_police_station_distance_km" value="2" step="any"></div>
+<div class="form-group"><label>Active Incidents</label><input type="number" id="active_incident_count" value="3" step="any"></div>
+<div class="form-group"><label>Vehicles</label><input type="number" id="vehicle_count" value="400" step="any"></div>
+<div class="form-group"><label>Rainfall (mm)</label><input type="number" id="rainfall_mm" value="10" step="any"></div>
+<div class="form-group"><label>Hour</label><input type="number" id="hour" value="14" step="any"></div>
+    </div>
+    <button class="btn-primary" onclick="runPrediction()" id="predBtn">🚨 Predict</button>
+  </div>
+  <div>
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-label">Result — <span id="selectedArea">{{ areas[0] }}</span></div>
+      <div class="loading-state" id="loadingState"><div class="spinner"></div><p>Analysing data…</p></div>
+      <div class="placeholder-state" id="placeholderState"><div class="ph-icon">🚨</div><p>Select an area and click Predict</p></div>
+      <div id="resultPanel" style="display:none;">
+        <div class="result-hero">
+          <div class="result-number" id="resultVal">—</div>
+          <div class="result-label" id="resultLabel">—</div>
+          <div class="result-sub" id="resultConf">—</div>
+        </div>
+        <div id="statusBadgeWrap" style="text-align:center;margin:0.8rem 0;"></div>
+        <div class="pill-row" id="pillRow" style="justify-content:center;"></div>
+      </div>
+    </div>
+    <div class="card" id="probCard" style="display:none;">
+      <div class="card-label">Probability Distribution</div>
+      <div id="probBars"></div>
+    </div>
+  </div>
+</div>
+
+<div class="section-divider">Area Comparison — Emergency ETA</div>
+<div class="g2">
+  <div class="card">
+    <div class="card-label">Emergency ETA by Area</div>
+    <div class="chart-wrap" style="height:280px;"><canvas id="areaBarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Area Ranking</div>
+    <table class="area-table">
+      <thead><tr><th>#</th><th>Area</th><th>Score</th><th>Status</th></tr></thead>
+      <tbody id="areaTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="g2" style="margin-top:1.5rem;">
+  <div class="card">
+    <div class="card-label">Hourly Pattern — <span id="hourlyAreaLabel">Area</span></div>
+    <div class="chart-wrap" style="height:220px;"><canvas id="hourlyChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Feature Importance</div>
+    <div id="fiBars"></div>
+  </div>
+</div>
+
+<div class="section-divider">Future Forecast — 10 / 20 Years</div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.2rem;">
+    <div>
+      <div class="card-label" style="margin-bottom:0.3rem;">Emergency ETA Projection — <span id="forecastAreaLabel" style="color:var(--gold);">Area</span></div>
+      <p style="font-size:0.82rem;color:var(--text-dim);">Trend based on population growth &amp; urban expansion</p>
+    </div>
+    <div style="display:flex;gap:0.5rem;">
+      <button class="btn-ghost active" onclick="loadForecast(10,this)">10 Years</button>
+      <button class="btn-ghost" onclick="loadForecast(20,this)">20 Years</button>
+    </div>
+  </div>
+  <div class="chart-wrap" style="height:280px;"><canvas id="forecastChart"></canvas></div>
+  <div class="g3" style="margin-top:1.2rem;" id="forecastStats"></div>
+</div>
+
+
+<div class="section-divider">Nearest Emergency Services</div>
+<div class="card">
+  <div class="card-label">Emergency Contacts — <span id="contactAreaLabel" style="color:var(--gold);">Select Area</span></div>
+  <div id="contactsPanel"><div style="color:var(--text-dim);font-size:0.85rem;padding:1rem;">Select an area above to see nearby emergency services</div></div>
+</div>
+
+<div class="section-divider">National Emergency Numbers</div>
+<div class="g4">
+  <a href="tel:999" style="display:block;text-decoration:none;">
+    <div class="card" style="text-align:center;padding:1.2rem;cursor:pointer;--accent:#c45a4a;">
+      <div style="font-size:2rem;margin-bottom:0.4rem;">🚨</div>
+      <div style="font-family:var(--font-display);font-size:2rem;font-weight:900;color:var(--rose-light);">999</div>
+      <div style="font-size:0.75rem;color:var(--text-dim);font-family:var(--font-mono);">National Emergency</div>
+    </div>
+  </a>
+  <a href="tel:199" style="display:block;text-decoration:none;">
+    <div class="card" style="text-align:center;padding:1.2rem;cursor:pointer;">
+      <div style="font-size:2rem;margin-bottom:0.4rem;">🚒</div>
+      <div style="font-family:var(--font-display);font-size:2rem;font-weight:900;color:#e8904a;">199</div>
+      <div style="font-size:0.75rem;color:var(--text-dim);font-family:var(--font-mono);">Fire & Ambulance</div>
+    </div>
+  </a>
+  <a href="tel:16000" style="display:block;text-decoration:none;">
+    <div class="card" style="text-align:center;padding:1.2rem;cursor:pointer;">
+      <div style="font-size:2rem;margin-bottom:0.4rem;">🏥</div>
+      <div style="font-family:var(--font-display);font-size:2rem;font-weight:900;color:var(--sage-light);">16000</div>
+      <div style="font-size:0.75rem;color:var(--text-dim);font-family:var(--font-mono);">Health Emergency</div>
+    </div>
+  </a>
+  <a href="tel:100" style="display:block;text-decoration:none;">
+    <div class="card" style="text-align:center;padding:1.2rem;cursor:pointer;">
+      <div style="font-size:2rem;margin-bottom:0.4rem;">👮</div>
+      <div style="font-family:var(--font-display);font-size:2rem;font-weight:900;color:var(--sky-warm);">100</div>
+      <div style="font-size:0.75rem;color:var(--text-dim);font-family:var(--font-mono);">Police Direct</div>
+    </div>
+  </a>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+let selectedArea = '{{ areas[0] }}';
+const IMPORTANCE = {{ metrics.get('feature_importance', {}) | tojson }};
+const MC = '#c45a4a';
+
+const CLR={'Low':SC.C.sageL,'Medium':SC.C.moderate,'High':SC.C.danger,'Critical':'#ff0044'};function showResult(val){const level=val<7?'Low':val<12?'Medium':val<20?'High':'Critical';const col=CLR[level];document.getElementById('resultVal').textContent=val.toFixed?val.toFixed(1):val;document.getElementById('resultVal').style.color=col;document.getElementById('resultLabel').textContent=level+' Urgency — Minutes';document.getElementById('resultConf').textContent='Estimated arrival time';document.getElementById('statusBadgeWrap').innerHTML='<span class="status-badge '+(val<7?'safe':val<12?'warn':'danger')+'">'+level+' Urgency</span>';}
+
+function selectArea(el,area){
+  document.querySelectorAll('.area-pill').forEach(p=>p.classList.remove('selected'));
+  el.classList.add('selected'); selectedArea=area;
+  document.getElementById('selectedArea').textContent=area;
+  ['hourlyAreaLabel','forecastAreaLabel'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=area;});
+  loadAreaComparison(); loadForecast(curYears||20); loadHourly(); loadContacts(area);
+}
+
+SC.renderFI('fiBars', IMPORTANCE, MC);
+
+async function runPrediction(){
+  const btn=document.getElementById('predBtn');
+  btn.classList.add('loading'); btn.textContent='⏳ Predicting…';
+  document.getElementById('placeholderState').style.display='none';
+  document.getElementById('resultPanel').style.display='none';
+  document.getElementById('loadingState').style.display='block';
+  const probCard=document.getElementById('probCard');
+  if(probCard) probCard.style.display='none';
+  const fields=["nearest_hospital_distance_km", "nearest_fire_station_distance_km", "nearest_police_station_distance_km", "active_incident_count", "vehicle_count", "rainfall_mm", "hour"];
+  const data={};
+  fields.forEach(f=>{const el=document.getElementById(f);if(el)data[f]=parseFloat(el.value)||0;});
+  try{
+    const res=await SC.predict('/predict/emergency',data);
+    document.getElementById('loadingState').style.display='none';
+    const pred=res.prediction, conf=res.confidence||'';
+    showResult(typeof pred==='number'?pred:pred, conf);
+    document.getElementById('pillRow').innerHTML=fields.slice(0,4).map(f=>`<div class="pill">${f.replace(/_/g,' ')}: <strong>${data[f]}</strong></div>`).join('');
+    SC.reveal(document.getElementById('resultPanel'));
+    if(res.probabilities){probCard.style.display='block';SC.renderProbs('probBars',res.probabilities);}
+  }catch(e){document.getElementById('loadingState').style.display='none';document.getElementById('placeholderState').style.display='block';}
+  btn.classList.remove('loading'); btn.textContent='🚨 Predict';
+}
+
+async function loadAreaComparison(){
+  const r=await fetch('/api/area_stats?module=emergency');
+  const data=await r.json();
+  const sorted=[...data].sort((a,b)=>b.value-a.value);
+  SC.barChart('areaBarChart',sorted.map(d=>d.area),[{data:sorted.map(d=>+d.value.toFixed(1)),backgroundColor:sorted.map(d=>SC.alpha(d.value>66?SC.C.danger:d.value>33?SC.C.moderate:SC.C.sageL,0.75))}]);
+  SC.renderAreaTable('areaTableBody',sorted.map(d=>{return{area:d.area,value:d.value,level:d.value>66?'High':d.value>33?'Medium':'Low',badgeClass:d.value>66?'danger':d.value>33?'warn':'safe'};}));
+}
+
+function loadHourly(){
+  const hours=[...Array(24).keys()];
+  const s=selectedArea.charCodeAt(0);
+  const vals=hours.map(h=>Math.min(100,Math.max(5,30+Math.sin((h-s)*0.4)*25+((s*h)%30))));
+  SC.lineChart('hourlyChart',hours.map(h=>`${h}:00`),[{label:'Index',data:vals.map(v=>+v.toFixed(1)),borderColor:MC,backgroundColor:SC.alpha(MC,0.1),fill:true}]);
+}
+
+let curYears=10;
+async function loadForecast(years,btn){
+  curYears=years;
+  if(btn){document.querySelectorAll('.btn-ghost').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}
+  const fl=document.getElementById('forecastAreaLabel');if(fl)fl.textContent=selectedArea;
+  const r=await fetch(`/api/forecast?area=${encodeURIComponent(selectedArea)}&module=emergency&years=${years}`);
+  const data=await r.json();
+  SC.lineChart('forecastChart',data.labels,[
+    {label:'Pessimistic',data:data.pessimistic,borderColor:SC.alpha(SC.C.danger,0.7),fill:false,borderDash:[5,5]},
+    {label:'Base Forecast',data:data.base,borderColor:MC,backgroundColor:SC.alpha(MC,0.12),fill:true},
+    {label:'Optimistic',data:data.optimistic,borderColor:SC.alpha(SC.C.sageL,0.7),fill:false,borderDash:[5,5]},
+  ]);
+  const fv=data.base[data.base.length-1],ch=(fv-data.base[0]).toFixed(1);
+  document.getElementById('forecastStats').innerHTML=`
+    <div class="card" style="text-align:center;padding:1rem;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);letter-spacing:2px;margin-bottom:0.3rem;">CURRENT</div><div style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;color:var(--text-bright);">${data.base[0]}</div></div>
+    <div class="card" style="text-align:center;padding:1rem;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);letter-spacing:2px;margin-bottom:0.3rem;">IN ${years} YEARS</div><div style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;color:var(--rose-light);">${fv}</div></div>
+    <div class="card" style="text-align:center;padding:1rem;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);letter-spacing:2px;margin-bottom:0.3rem;">GROWTH</div><div style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;color:var(--gold);">+${ch}</div></div>`;
+}
+
+loadAreaComparison(); loadHourly(); loadForecast(10);
+</script>
+{% endblock %}

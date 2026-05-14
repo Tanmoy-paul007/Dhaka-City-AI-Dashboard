@@ -1,0 +1,396 @@
+{% extends "base.html" %}
+{% block title %}Full Dashboard · Dhaka City AI{% endblock %}
+{% block content %}
+
+<div class="page-hero">
+  <div class="hero-eyebrow">Unified Analysis Platform</div>
+  <h1>City <span>Dashboard</span></h1>
+  <p>Select any area — all 10 models run simultaneously to give you a complete city intelligence report</p>
+  <div class="hero-meta">
+    <span class="hero-tag green">● All 10 Models Live</span>
+    <span class="hero-tag">Area Intelligence</span>
+    <span class="hero-tag">Unified Analysis</span>
+  </div>
+</div>
+
+<!-- ── AREA + CONDITIONS ── -->
+<div class="g2" style="margin-bottom:1.5rem;">
+  <div class="card">
+    <div class="card-label">Select Area to Analyse</div>
+    <div class="area-selector" id="areaPills">
+      {% for area in areas %}
+      <div class="area-pill {% if loop.first %}selected{% endif %}" onclick="selectArea(this,'{{area}}')">{{ area }}</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">Current Conditions</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Vehicle Count</label><input type="number" id="vehicle_count" value="420"></div>
+      <div class="form-group"><label>Temperature (°C)</label><input type="number" id="temperature" value="30"></div>
+      <div class="form-group"><label>Rainfall (mm)</label><input type="number" id="rainfall_mm" value="15"></div>
+      <div class="form-group"><label>AQI</label><input type="number" id="aqi" value="105"></div>
+      <div class="form-group"><label>Humidity (%)</label><input type="number" id="humidity" value="72"></div>
+      <div class="form-group"><label>Hour (0–23)</label><input type="number" id="hour" value="14"></div>
+    </div>
+    <button class="btn-primary" onclick="runAll()" id="runBtn" style="width:100%;margin-top:0.5rem;">📊 Analyse All 10 Modules</button>
+  </div>
+</div>
+
+<!-- ── 10 RESULT CARDS ── -->
+<div id="resultGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1.2rem;margin-bottom:2rem;">
+  {% for mod,icon,label,link in [
+    ('traffic','🚦','Traffic','/traffic'),('air_quality','🌫️','Air Quality','/air_quality'),
+    ('flood','🌊','Flood Risk','/flood'),('energy','⚡','Energy','/energy'),
+    ('waste','🗑️','Waste','/waste'),('emergency','🚨','Emergency','/emergency'),
+    ('water_leak','💧','Water Leak','/water_leak'),('crime','🔍','Crime','/crime'),
+    ('travel_comfort','🧭','Comfort','/travel_comfort'),('area_risk','🗺️','Area Risk','/area_risk')
+  ] %}
+  <div class="card" id="card_{{ mod }}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem;">
+      <div class="card-label" style="margin:0;font-size:0.62rem;">{{ icon }} {{ label }}</div>
+      <a href="{{ link }}" style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);text-decoration:none;">Details →</a>
+    </div>
+    <div id="val_{{ mod }}" style="font-family:var(--font-display);font-size:1.7rem;font-weight:700;color:var(--text-dim);line-height:1.1;">—</div>
+    <div id="lbl_{{ mod }}" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);margin-top:0.2rem;">—</div>
+    <div id="bar_{{ mod }}" style="margin-top:0.7rem;display:none;">
+      <div class="risk-bar-bg"><div id="barfill_{{ mod }}" class="risk-bar-fill" style="width:0%;"></div></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- ── CHARTS ROW ── -->
+<div class="g2">
+  <div class="card">
+    <div class="card-label">City Intelligence Radar — <span id="radarAreaLabel">—</span></div>
+    <div class="chart-wrap" style="height:320px;"><canvas id="radarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Model Performance Overview</div>
+    <div class="chart-wrap" style="height:320px;"><canvas id="perfChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ── AREA COMPARISON ── -->
+<div class="section-divider">Multi-Area Comparison</div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.8rem;margin-bottom:1.2rem;">
+    <div class="card-label" style="margin:0;">All Areas — Select Metric</div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+      <button class="btn-ghost active" onclick="loadAreaMetric('traffic',this)">🚦 Traffic</button>
+      <button class="btn-ghost" onclick="loadAreaMetric('air',this)">🌫 Air</button>
+      <button class="btn-ghost" onclick="loadAreaMetric('flood',this)">🌊 Flood</button>
+      <button class="btn-ghost" onclick="loadAreaMetric('crime',this)">🔍 Crime</button>
+      <button class="btn-ghost" onclick="loadAreaMetric('comfort',this)">🧭 Comfort</button>
+      <button class="btn-ghost" onclick="loadAreaMetric('risk',this)">🗺 Risk</button>
+    </div>
+  </div>
+  <div class="chart-wrap" style="height:280px;"><canvas id="areaCompChart"></canvas></div>
+</div>
+
+<!-- ── LIVABILITY RANKING ── -->
+<div class="section-divider">Area Livability &amp; Safety Ranking</div>
+<div class="g2">
+  <div class="card">
+    <div class="card-label">Most Livable Areas (Comfort Score)</div>
+    <table class="area-table" id="livabilityTable">
+      <thead><tr><th>#</th><th>Area</th><th>Score</th><th>Status</th></tr></thead>
+      <tbody id="livabilityBody"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-label">Safest Areas (Lowest Risk)</div>
+    <table class="area-table">
+      <thead><tr><th>#</th><th>Area</th><th>Risk</th><th>Status</th></tr></thead>
+      <tbody id="safetyBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── TIME-OF-DAY RISK ── -->
+<div class="section-divider">Time-of-Day Risk Analysis</div>
+<div class="card">
+  <div class="card-label">When is it safest to go out? — <span id="timeAreaLabel" style="color:var(--gold);">—</span></div>
+  <div class="chart-wrap" style="height:260px;"><canvas id="timeRiskChart"></canvas></div>
+  <div class="g4" style="margin-top:1rem;" id="timeStats">
+    <div class="card" style="padding:0.8rem;text-align:center;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);">SAFEST HOUR</div><div id="safestHour" style="font-family:var(--font-display);font-size:1.5rem;color:var(--sage-light);">—</div></div>
+    <div class="card" style="padding:0.8rem;text-align:center;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);">RISKIEST HOUR</div><div id="riskiestHour" style="font-family:var(--font-display);font-size:1.5rem;color:var(--rose-light);">—</div></div>
+    <div class="card" style="padding:0.8rem;text-align:center;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);">PEAK TRAFFIC</div><div id="peakTraffic" style="font-family:var(--font-display);font-size:1.5rem;color:var(--gold);">—</div></div>
+    <div class="card" style="padding:0.8rem;text-align:center;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);">SAFE WINDOW</div><div id="safeWindow" style="font-family:var(--font-display);font-size:1.1rem;color:var(--sage-light);">—</div></div>
+  </div>
+</div>
+
+
+<div class="section-divider">City-Wide Future Forecast — All 10 Modules</div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.2rem;">
+    <div>
+      <div class="card-label" style="margin-bottom:0.3rem;">All Models — Growth Projection for <span id="bigForecastArea" style="color:var(--gold);">Uttara</span></div>
+      <p style="font-size:0.82rem;color:var(--text-dim);">Which city systems will deteriorate or improve? Adjust horizon from 10 to 100 years.</p>
+    </div>
+  </div>
+
+  <!-- BIG YEAR SLIDER -->
+  <div style="margin-bottom:1.5rem;padding:1rem;background:rgba(200,150,42,0.06);border-radius:10px;border:1px solid var(--border-warm);">
+    <div style="display:flex;align-items:center;gap:1rem;">
+      <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);">10 yr</span>
+      <input type="range" id="bigYearSlider" min="10" max="100" value="30" style="flex:1;accent-color:var(--gold);cursor:pointer;" oninput="onBigSlider(this.value)">
+      <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);">100 yr</span>
+    </div>
+    <div style="text-align:center;margin-top:0.6rem;">
+      <span style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;color:var(--gold-light);" id="bigSliderVal">30</span>
+      <span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--text-dim);margin-left:0.3rem;">year forecast horizon</span>
+    </div>
+    <div style="display:flex;gap:0.5rem;justify-content:center;margin-top:0.5rem;flex-wrap:wrap;">
+      <button class="btn-ghost" onclick="setBigYears(10)">10yr</button>
+      <button class="btn-ghost" onclick="setBigYears(20)">20yr</button>
+      <button class="btn-ghost" onclick="setBigYears(30)">30yr</button>
+      <button class="btn-ghost" onclick="setBigYears(50)">50yr</button>
+      <button class="btn-ghost" onclick="setBigYears(100)">100yr</button>
+    </div>
+  </div>
+
+  <!-- 3 chart rows for all 10 modules -->
+  <div class="g2" style="margin-bottom:1.2rem;">
+    <div class="card" style="padding:1rem;">
+      <div class="chart-title">Infrastructure Risk Modules (Traffic, Flood, Energy, Water)</div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="bigForecastChart1"></canvas></div>
+    </div>
+    <div class="card" style="padding:1rem;">
+      <div class="chart-title">Safety & Health Modules (Crime, Emergency, Waste, Air Quality)</div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="bigForecastChart2"></canvas></div>
+    </div>
+  </div>
+  <div class="card" style="padding:1rem;margin-bottom:1.2rem;">
+    <div class="chart-title">Livability Modules (Travel Comfort & Area Risk) — Combined View</div>
+    <div class="chart-wrap" style="height:220px;"><canvas id="bigForecastChart3"></canvas></div>
+  </div>
+
+  <!-- Module trend summary table -->
+  <div class="card-label" style="margin-bottom:0.8rem;">Module Trend Summary</div>
+  <div style="overflow-x:auto;">
+    <table class="area-table" id="bigForecastTable">
+      <thead><tr><th>Module</th><th>Now (2025)</th><th>In <span id="tblYears">30</span> Years</th><th>Change</th><th>Trend</th><th>Growth Rate</th></tr></thead>
+      <tbody id="bigForecastBody"></tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+let selectedArea = '{{ areas[0] }}';
+
+// ── AREA SELECT
+function selectArea(el, area) {
+  document.querySelectorAll('.area-pill').forEach(p=>p.classList.remove('selected'));
+  el.classList.add('selected'); selectedArea = area;
+  ['radarAreaLabel','timeAreaLabel'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=area;});
+  loadTimeRisk();
+}
+
+// ── MODEL PERF CHART
+const MNAMES = ['Traffic','AQI','Flood','Energy','Waste','Emergency','Water','Crime','Comfort','Risk'];
+const MSCORES = [
+  {{ metrics.get('traffic',{}).get('accuracy',0) }},{{ metrics.get('air_quality',{}).get('r2',0) }},
+  {{ metrics.get('flood',{}).get('accuracy',0) }},{{ metrics.get('energy',{}).get('r2',0) }},
+  {{ metrics.get('waste',{}).get('accuracy',0) }},{{ metrics.get('emergency',{}).get('r2',0) }},
+  {{ metrics.get('water_leak',{}).get('accuracy',0) }},{{ metrics.get('crime',{}).get('r2',0) }},
+  {{ metrics.get('travel_comfort',{}).get('r2',0) }},{{ metrics.get('area_risk',{}).get('r2',0) }}
+];
+SC.barChart('perfChart', MNAMES, [{
+  data: MSCORES,
+  backgroundColor: MSCORES.map(v => SC.alpha(v>80?SC.C.sageL:v>40?SC.C.moderate:SC.C.danger, 0.75)),
+}], {yAxis:{max:100}});
+
+// ── RUN ALL
+async function runAll() {
+  const btn = document.getElementById('runBtn');
+  btn.classList.add('loading'); btn.textContent='⏳ Analysing…';
+
+  document.getElementById('radarAreaLabel').textContent = selectedArea;
+  document.getElementById('timeAreaLabel').textContent = selectedArea;
+
+  const data = {
+    area: selectedArea,
+    vehicle_count: parseFloat(document.getElementById('vehicle_count').value)||400,
+    temperature: parseFloat(document.getElementById('temperature').value)||30,
+    rainfall_mm: parseFloat(document.getElementById('rainfall_mm').value)||10,
+    aqi: parseFloat(document.getElementById('aqi').value)||100,
+    humidity: parseFloat(document.getElementById('humidity').value)||70,
+    hour: parseFloat(document.getElementById('hour').value)||14,
+  };
+
+  try {
+    const res = await SC.predict('/api/predict_all', data);
+    setCard('traffic', res.traffic.prediction, null, {Low:SC.C.sageL,Medium:SC.C.moderate,High:SC.C.danger}[res.traffic.prediction]||SC.C.gold, false);
+    setCard('air_quality', res.air_quality.prediction?.toFixed?.(1)||res.air_quality.prediction, res.air_quality.level, SC.levelColor(res.air_quality.level), true, 500);
+    setCard('flood', res.flood.prediction, null, {Low:SC.C.sageL,Medium:SC.C.moderate,High:SC.C.danger}[res.flood.prediction]||SC.C.gold, false);
+    setCard('energy', res.energy.prediction?.toFixed?.(0)+' kW'||res.energy.prediction, res.energy.level, SC.levelColor(res.energy.level||'Medium'), true, 5000);
+    setCard('waste', res.waste.prediction, null, res.waste.overflow?SC.C.danger:SC.C.sageL, false);
+    setCard('emergency', (res.emergency.prediction?.toFixed?.(1)||res.emergency.prediction)+' min', res.emergency.urgency, SC.levelColor(res.emergency.urgency||'Medium'), true, 30);
+    setCard('water_leak', res.water_leak.prediction, null, {Low:SC.C.sageL,Medium:SC.C.moderate,High:SC.C.danger}[res.water_leak.prediction]||SC.C.gold, false);
+    setCard('crime', res.crime.prediction?.toFixed?.(1)||res.crime.prediction, res.crime.level, SC.levelColor(res.crime.level||'Medium Risk'), true, 100);
+    setCard('travel_comfort', (res.travel_comfort.prediction?.toFixed?.(1)||res.travel_comfort.prediction)+'/100', res.travel_comfort.rating, SC.levelColor(res.travel_comfort.rating||'Fair'), true, 100);
+    setCard('area_risk', (res.area_risk.prediction?.toFixed?.(1)||res.area_risk.prediction)+'/100', res.area_risk.level, SC.levelColor(res.area_risk.level||'Moderate'), true, 100);
+
+    // Radar
+    const tf = res.traffic.prediction==='High'?85:res.traffic.prediction==='Medium'?50:20;
+    const aq = Math.min((res.air_quality.prediction||100)/5, 100);
+    const fl = res.flood.prediction==='High'?90:res.flood.prediction==='Medium'?50:15;
+    const en = Math.min((res.energy.prediction||3000)/50, 100);
+    const cr = res.crime.prediction||40;
+    const cm = res.travel_comfort.prediction||60;
+    const rk = res.area_risk.prediction||50;
+    const em = Math.min((res.emergency.prediction||12)/30*100, 100);
+    SC.radarChart('radarChart',
+      ['Traffic','Air Quality','Flood','Energy','Crime','Comfort','Risk','Emergency'],
+      [{label:selectedArea, data:[tf,aq,fl,en,cr,100-cm,rk,em], borderColor:SC.C.gold, backgroundColor:SC.alpha(SC.C.gold,0.12)}]
+    );
+
+    loadTimeRisk();
+  } catch(e){ console.error(e); }
+
+  btn.classList.remove('loading'); btn.textContent='📊 Analyse All 10 Modules';
+}
+
+function setCard(mod, val, sub, color, showBar, maxVal) {
+  const vEl = document.getElementById('val_'+mod);
+  const lEl = document.getElementById('lbl_'+mod);
+  const bEl = document.getElementById('bar_'+mod);
+  const bfEl = document.getElementById('barfill_'+mod);
+  if(!vEl) return;
+  vEl.textContent = val;
+  vEl.style.color = color;
+  vEl.style.textShadow = `0 0 20px ${color}55`;
+  if(lEl && sub) { lEl.textContent=sub; lEl.style.color=color; }
+  if(showBar && maxVal && bEl && bfEl) {
+    bEl.style.display='block';
+    const numVal = parseFloat(String(val).replace(/[^\d.]/g,''))||0;
+    setTimeout(()=>{ bfEl.style.width=(numVal/maxVal*100).toFixed(1)+'%'; bfEl.style.background=`linear-gradient(90deg,${SC.alpha(color,0.5)},${color})`; },100);
+  }
+}
+
+// ── AREA COMPARISON
+async function loadAreaMetric(module, btn) {
+  if(btn){document.querySelectorAll('.btn-ghost').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}
+  const r = await fetch(`/api/area_stats?module=${module}`);
+  const data = await r.json();
+  const sorted = [...data].sort((a,b)=>b.value-a.value);
+  SC.barChart('areaCompChart',
+    sorted.map(d=>d.area),
+    [{data:sorted.map(d=>+d.value.toFixed(1)),
+      backgroundColor:sorted.map(d=>SC.alpha(d.value>66?SC.C.danger:d.value>33?SC.C.moderate:SC.C.sageL,0.75))
+    }]
+  );
+}
+
+// ── LIVABILITY + SAFETY TABLES
+async function loadTables() {
+  const [comfortRes, riskRes] = await Promise.all([
+    fetch('/api/area_stats?module=comfort').then(r=>r.json()),
+    fetch('/api/area_stats?module=risk').then(r=>r.json()),
+  ]);
+
+  const comfortSorted = [...comfortRes].sort((a,b)=>b.value-a.value);
+  SC.renderAreaTable('livabilityBody', comfortSorted.map(d=>({
+    area:d.area, value:d.value,
+    level:d.value>70?'Excellent':d.value>50?'Good':d.value>30?'Fair':'Poor',
+    badgeClass:d.value>70?'safe':d.value>50?'safe':d.value>30?'warn':'danger'
+  })));
+
+  const riskSorted = [...riskRes].sort((a,b)=>a.value-b.value); // lowest risk first
+  SC.renderAreaTable('safetyBody', riskSorted.map(d=>({
+    area:d.area, value:d.value,
+    level:d.value<30?'Very Safe':d.value<50?'Safe':d.value<70?'Moderate':'Risky',
+    badgeClass:d.value<30?'safe':d.value<50?'safe':d.value<70?'warn':'danger'
+  })));
+}
+
+// ── TIME OF DAY RISK
+function loadTimeRisk() {
+  const hours = [...Array(24).keys()];
+  const s = selectedArea.charCodeAt(0);
+  const crimeVals = hours.map(h=>Math.min(100,Math.max(5,20+Math.sin((h-22+s%5)*0.6)*30+((s*h)%20))));
+  const trafficVals = hours.map(h=>{
+    const peak = [8,9,17,18,19];
+    return peak.includes(h)?65+((s*h)%25):15+((s*h)%25);
+  });
+  const comfortVals = hours.map(h=>Math.max(10,Math.min(95,100-crimeVals[h]*0.3-trafficVals[h]*0.2)));
+
+  SC.lineChart('timeRiskChart', hours.map(h=>`${h}:00`), [
+    {label:'Crime Risk', data:crimeVals, borderColor:SC.C.danger, backgroundColor:SC.alpha(SC.C.danger,0.08), fill:true},
+    {label:'Traffic', data:trafficVals, borderColor:SC.C.gold, backgroundColor:SC.alpha(SC.C.gold,0.08), fill:true},
+    {label:'Comfort Score', data:comfortVals, borderColor:SC.C.sageL, backgroundColor:SC.alpha(SC.C.sageL,0.08), fill:true},
+  ]);
+
+  const safestH = comfortVals.indexOf(Math.max(...comfortVals));
+  const riskiestH = crimeVals.indexOf(Math.max(...crimeVals));
+  const peakH = trafficVals.indexOf(Math.max(...trafficVals));
+
+  document.getElementById('safestHour').textContent = `${safestH}:00`;
+  document.getElementById('riskiestHour').textContent = `${riskiestH}:00`;
+  document.getElementById('peakTraffic').textContent = `${peakH}:00`;
+  document.getElementById('safeWindow').textContent = `${safestH-2<0?0:safestH-2}:00–${safestH+2>23?23:safestH+2}:00`;
+}
+
+// ── INIT
+loadAreaMetric('traffic');
+loadTables();
+loadTimeRisk();
+loadBigForecast();
+
+// ── BIG FORECAST
+let bigYears = 30;
+function onBigSlider(v){ document.getElementById('bigSliderVal').textContent=v; bigYears=parseInt(v); loadBigForecast(); }
+function setBigYears(y){ document.getElementById('bigYearSlider').value=y; document.getElementById('bigSliderVal').textContent=y; bigYears=y; loadBigForecast(); }
+
+async function loadBigForecast() {
+  document.getElementById('bigForecastArea').textContent = selectedArea;
+  document.getElementById('tblYears').textContent = bigYears;
+  const r = await fetch(`/api/forecast_all?area=${encodeURIComponent(selectedArea)}&years=${bigYears}`);
+  const d = await r.json();
+
+  const INFRA = ['Traffic','Air Quality','Flood','Energy'];
+  const SAFETY = ['Crime','Emergency','Waste','Water Leak'];
+  const LIVE = ['Travel Comfort','Area Risk'];
+
+  function dsForGroup(names) {
+    return d.datasets.filter(ds=>names.some(n=>ds.label.toLowerCase().includes(n.toLowerCase())))
+      .map(ds=>({label:ds.label,data:ds.data,borderColor:ds.color,backgroundColor:SC.alpha(ds.color,0.06),fill:false,borderWidth:2,pointRadius:2,tension:0.4}));
+  }
+
+  SC.lineChart('bigForecastChart1', d.labels, dsForGroup(INFRA));
+  SC.lineChart('bigForecastChart2', d.labels, dsForGroup(SAFETY));
+  SC.lineChart('bigForecastChart3', d.labels, dsForGroup(LIVE));
+
+  // Table
+  const tbody = document.getElementById('bigForecastBody');
+  tbody.innerHTML = d.datasets.map(ds=>{
+    const now = ds.data[0], future = ds.data[ds.data.length-1];
+    const change = (future-now).toFixed(1), pct = ((future-now)/now*100).toFixed(1);
+    const up = future>now;
+    const trendColor = up?SC.C.danger:SC.C.sageL;
+    return `<tr>
+      <td style="color:${ds.color};font-weight:600;">${ds.label}</td>
+      <td style="font-family:var(--font-mono);">${now}</td>
+      <td style="font-family:var(--font-mono);color:${trendColor};">${future}</td>
+      <td style="font-family:var(--font-mono);color:${trendColor};">${up?'+':''}${change}</td>
+      <td><span style="font-size:1.2rem;">${up?'📈':'📉'}</span> <span style="font-size:0.78rem;color:${trendColor};">${up?'Increasing':'Decreasing'}</span></td>
+      <td style="font-family:var(--font-mono);color:var(--text-dim);">${ds.growth}%/yr</td>
+    </tr>`;
+  }).join('');
+}
+
+// Patch selectArea to also update big forecast
+const _origSelectArea = selectArea;
+selectArea = function(el, area) {
+  _origSelectArea(el, area);
+  if(typeof loadBigForecast==='function') loadBigForecast();
+};
+
+document.getElementById('radarAreaLabel').textContent = selectedArea;
+document.getElementById('timeAreaLabel').textContent = selectedArea;
+</script>
+{% endblock %}

@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block title %}Traffic Prediction · Dhaka City AI{% endblock %}
+{% block content %}
+
+<div class="page-hero">
+  <div class="hero-eyebrow">Module 01 — Traffic Intelligence</div>
+  <h1>Traffic <span>Congestion</span></h1>
+  <p>Area-based congestion prediction, smart route planning with unique roads, and adjustable future forecast</p>
+  <div class="hero-meta">
+    <span class="hero-tag green">✓ {{ metrics.get('accuracy','--') }}% Accuracy</span>
+    <span class="hero-tag">Random Forest · Tuned</span>
+    <span class="hero-tag">Route Planner</span>
+    <span class="hero-tag">1–100 Year Forecast</span>
+  </div>
+</div>
+
+<!-- AREA SELECTOR -->
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-label">Select City Area</div>
+  <div class="area-selector" id="areaPills">
+    {% for area in areas %}
+    <div class="area-pill {% if loop.first %}selected{% endif %}" onclick="selectArea(this,'{{area}}')">{{ area }}</div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="g2">
+  <!-- LEFT -->
+  <div>
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-label">Traffic Conditions — <span id="selectedArea">Uttara</span></div>
+      <div class="form-grid">
+        <div class="form-group"><label>Vehicle Count</label><input type="number" id="vehicle_count" value="450"></div>
+        <div class="form-group"><label>Avg Speed (km/h)</label><input type="number" id="avg_speed_kmph" value="35"></div>
+        <div class="form-group"><label>Accident Count</label><input type="number" id="accident_count" value="2"></div>
+        <div class="form-group"><label>Signal Delay (sec)</label><input type="number" id="signal_delay_sec" value="60"></div>
+        <div class="form-group"><label>Delay (minutes)</label><input type="number" id="delay_minutes" value="15"></div>
+        <div class="form-group"><label>Temperature (°C)</label><input type="number" id="temperature" value="30"></div>
+        <div class="form-group"><label>Rainfall (mm)</label><input type="number" id="rainfall_mm" value="5"></div>
+        <div class="form-group"><label>Hour (0–23)</label><input type="number" id="hour" value="18"></div>
+        <div class="form-group"><label>Humidity (%)</label><input type="number" id="humidity" value="70"></div>
+        <div class="form-group"><label>Day of Week (0=Mon)</label><input type="number" id="day_of_week" value="1"></div>
+      </div>
+      <button class="btn-primary" onclick="runPrediction()" id="predBtn">🚦 Predict Traffic</button>
+    </div>
+
+    <!-- Route Planner -->
+    <div class="card">
+      <div class="card-label">Smart Route Planner</div>
+      <div class="g2" style="gap:0.8rem;margin-bottom:0.8rem;">
+        <div class="form-group">
+          <label>From</label>
+          <select id="routeSrc">{% for a in areas %}<option>{{ a }}</option>{% endfor %}</select>
+        </div>
+        <div class="form-group">
+          <label>To</label>
+          <select id="routeDst">{% for a in areas %}<option {% if loop.index==4 %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+        </div>
+      </div>
+      <button class="btn-ghost" onclick="getRoutes()" style="width:100%;margin-bottom:1rem;">🗺 Find Best Routes</button>
+      <div id="routeResults"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div>
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-label">Prediction Result</div>
+      <div class="loading-state" id="loadingState"><div class="spinner"></div><p>Analysing…</p></div>
+      <div class="placeholder-state" id="placeholderState"><div class="ph-icon">🚦</div><p>Select area and click Predict</p></div>
+      <div id="resultPanel" style="display:none;">
+        <div class="result-hero">
+          <div class="result-number" id="resultVal">—</div>
+          <div class="result-label" id="resultLabel">—</div>
+          <div class="result-sub" id="resultConf">—</div>
+        </div>
+        <div id="statusBadgeWrap" style="text-align:center;margin:0.8rem 0;"></div>
+        <!-- Advice panel -->
+        <div id="advicePanel" style="background:rgba(200,150,42,0.06);border:1px solid var(--border-warm);border-radius:8px;padding:1rem;margin-top:0.8rem;">
+          <div style="font-family:var(--font-mono);font-size:0.65rem;letter-spacing:2px;color:var(--gold);margin-bottom:0.5rem;">WHAT TO DO</div>
+          <div id="adviceText" style="font-size:0.85rem;color:var(--text-main);line-height:1.6;"></div>
+        </div>
+        <div class="pill-row" id="pillRow" style="justify-content:center;margin-top:0.8rem;"></div>
+      </div>
+    </div>
+
+    <div class="card" id="probCard" style="display:none;margin-bottom:1.5rem;">
+      <div class="card-label">Class Probabilities</div>
+      <div id="probBars"></div>
+      <div class="chart-wrap" style="height:140px;margin-top:0.8rem;"><canvas id="probChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- AREA COMPARISON -->
+<div class="section-divider">Area Comparison</div>
+<div class="g2">
+  <div class="card">
+    <div class="card-label">Traffic Score — All 16 Areas</div>
+    <div class="chart-wrap" style="height:290px;"><canvas id="areaBarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Area Ranking</div>
+    <table class="area-table"><thead><tr><th>#</th><th>Area</th><th>Traffic Score</th><th>Status</th></tr></thead>
+    <tbody id="areaTableBody"></tbody></table>
+  </div>
+</div>
+
+<!-- HOURLY + FI -->
+<div class="g2" style="margin-top:1.5rem;">
+  <div class="card">
+    <div class="card-label">Hourly Traffic Pattern — <span id="hourlyAreaLabel">Uttara</span></div>
+    <div class="chart-wrap" style="height:220px;"><canvas id="hourlyChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Feature Importance</div>
+    <div id="fiBars"></div>
+  </div>
+</div>
+
+<!-- YEAR-SLIDER FORECAST -->
+<div class="section-divider">Future Traffic Forecast</div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem;">
+    <div>
+      <div class="card-label" style="margin-bottom:0.3rem;">Traffic Growth Projection — <span id="forecastAreaLabel" style="color:var(--gold);">Uttara</span></div>
+      <p style="font-size:0.82rem;color:var(--text-dim);">Drag the slider to adjust forecast horizon (1–100 years)</p>
+    </div>
+    <div style="display:flex;gap:0.5rem;">
+      <button class="btn-ghost" onclick="setYears(10)">10yr</button>
+      <button class="btn-ghost" onclick="setYears(20)">20yr</button>
+      <button class="btn-ghost" onclick="setYears(30)">30yr</button>
+      <button class="btn-ghost" onclick="setYears(50)">50yr</button>
+    </div>
+  </div>
+
+  <!-- YEAR SLIDER -->
+  <div style="margin-bottom:1.5rem;padding:0.8rem;background:rgba(200,150,42,0.06);border-radius:8px;border:1px solid var(--border-warm);">
+    <div style="display:flex;align-items:center;gap:1rem;">
+      <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);white-space:nowrap;">1 yr</span>
+      <input type="range" id="yearSlider" min="1" max="100" value="20"
+        style="flex:1;accent-color:var(--gold);cursor:pointer;" oninput="onSlider(this.value)">
+      <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);white-space:nowrap;">100 yr</span>
+    </div>
+    <div style="text-align:center;margin-top:0.5rem;">
+      <span style="font-family:var(--font-display);font-size:1.4rem;font-weight:700;color:var(--gold-light);" id="sliderVal">20</span>
+      <span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--text-dim);margin-left:0.3rem;">years forecast</span>
+    </div>
+  </div>
+
+  <!-- 3 Forecast charts side by side -->
+  <div class="g3" style="margin-bottom:1.5rem;">
+    <div class="card" style="padding:1rem;">
+      <div class="chart-title">Base Trend</div>
+      <div class="chart-wrap" style="height:180px;"><canvas id="forecastChartBase"></canvas></div>
+    </div>
+    <div class="card" style="padding:1rem;">
+      <div class="chart-title">All Scenarios</div>
+      <div class="chart-wrap" style="height:180px;"><canvas id="forecastChart"></canvas></div>
+    </div>
+    <div class="card" style="padding:1rem;">
+      <div class="chart-title">Growth Rate</div>
+      <div class="chart-wrap" style="height:180px;"><canvas id="forecastGrowthChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="g4" id="forecastStats"></div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+let selectedArea = 'Uttara';
+const IMPORTANCE = {{ metrics.get('feature_importance', {}) | tojson }};
+const CLR = {'Low':SC.C.sageL, 'Medium':SC.C.moderate, 'High':SC.C.danger};
+const BADGE = {'Low':'safe','Medium':'warn','High':'danger'};
+const ADVICE = {
+  'Low': ['✅ Road is clear — good time to travel','Consider carpooling to maintain low traffic','Check live updates before entering peak zones','Use this window for deliveries and long trips'],
+  'Medium': ['⚡ Moderate traffic — allow extra 10–15 min','Avoid: Mirpur Road & Airport Road during 5–8 PM','Consider alternate routes via Ring Road','Use public transport if possible'],
+  'High': ['🚨 Heavy congestion — delay trip if possible','Avoid high-traffic zones: Farmgate, Motijheel','Consider metro rail or CNG for faster travel','Expect 30–60 min delays on main roads','Emergency vehicles need corridor — keep left']
+};
+
+SC.renderFI('fiBars', IMPORTANCE, SC.C.gold);
+
+function selectArea(el, area) {
+  document.querySelectorAll('.area-pill').forEach(p=>p.classList.remove('selected'));
+  el.classList.add('selected'); selectedArea = area;
+  ['selectedArea','hourlyAreaLabel','forecastAreaLabel'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=area;});
+  loadAreaComparison(); loadForecast(parseInt(document.getElementById('yearSlider').value)); loadHourly();
+}
+
+async function runPrediction() {
+  const btn = document.getElementById('predBtn');
+  btn.classList.add('loading'); btn.textContent='⏳ Predicting…';
+  document.getElementById('placeholderState').style.display='none';
+  document.getElementById('resultPanel').style.display='none';
+  document.getElementById('loadingState').style.display='block';
+  document.getElementById('probCard').style.display='none';
+  const fields=['vehicle_count','avg_speed_kmph','accident_count','signal_delay_sec','delay_minutes','temperature','humidity','rainfall_mm','hour','day_of_week'];
+  const data={}; fields.forEach(f=>{data[f]=parseFloat(document.getElementById(f).value)||0;});
+  try {
+    const res = await SC.predict('/predict/traffic', data);
+    document.getElementById('loadingState').style.display='none';
+    const pred=res.prediction, col=CLR[pred]||SC.C.gold;
+    document.getElementById('resultVal').textContent=pred;
+    document.getElementById('resultVal').style.color=col;
+    document.getElementById('resultVal').style.textShadow=`0 0 40px ${col}66`;
+    document.getElementById('resultLabel').textContent='Traffic Level';
+    document.getElementById('resultConf').textContent=`Confidence: ${res.confidence}%`;
+    document.getElementById('statusBadgeWrap').innerHTML=`<span class="status-badge ${BADGE[pred]||'warn'}">${pred==='Low'?'✓ Free Flow':pred==='Medium'?'⚡ Moderate':'⚠ Heavy Congestion'}</span>`;
+    const advLines = ADVICE[pred]||ADVICE['Medium'];
+    document.getElementById('adviceText').innerHTML = advLines.map(l=>`<div style="margin-bottom:0.3rem;">${l}</div>`).join('');
+    document.getElementById('pillRow').innerHTML=`<div class="pill">Vehicles: <strong>${data.vehicle_count}</strong></div><div class="pill">Speed: <strong>${data.avg_speed_kmph} km/h</strong></div><div class="pill">Delay: <strong>${data.delay_minutes} min</strong></div>`;
+    SC.reveal(document.getElementById('resultPanel'));
+    document.getElementById('probCard').style.display='block';
+    SC.renderProbs('probBars', res.probabilities);
+    const entries=Object.entries(res.probabilities);
+    SC.barChart('probChart',entries.map(e=>e[0]),[{data:entries.map(e=>+(e[1]*100).toFixed(1)),backgroundColor:entries.map(e=>SC.alpha(CLR[e[0]]||SC.C.gold,0.75))}]);
+  } catch(e){document.getElementById('loadingState').style.display='none';document.getElementById('placeholderState').style.display='block';}
+  btn.classList.remove('loading'); btn.textContent='🚦 Predict Traffic';
+}
+
+async function loadAreaComparison() {
+  const r=await fetch('/api/area_stats?module=traffic'); const data=await r.json();
+  const sorted=[...data].sort((a,b)=>b.value-a.value);
+  SC.barChart('areaBarChart',sorted.map(d=>d.area),[{data:sorted.map(d=>+d.value.toFixed(1)),backgroundColor:sorted.map(d=>SC.alpha(d.value>66?SC.C.danger:d.value>33?SC.C.moderate:SC.C.sageL,0.75))}]);
+  SC.renderAreaTable('areaTableBody',sorted.map(d=>({area:d.area,value:d.value,level:d.value>66?'High':d.value>33?'Medium':'Low',badgeClass:d.value>66?'danger':d.value>33?'warn':'safe'})));
+}
+
+function loadHourly() {
+  const hours=[...Array(24).keys()]; const s=selectedArea.charCodeAt(0);
+  const vals=hours.map(h=>Math.min(100,Math.max(5,[8,9,17,18,19].includes(h)?65+((s*h)%25):15+((s*h)%30))));
+  SC.lineChart('hourlyChart',hours.map(h=>`${h}:00`),[{label:'Traffic Index',data:vals.map(v=>+v.toFixed(1)),borderColor:SC.C.gold,backgroundColor:SC.alpha(SC.C.gold,0.1),fill:true}]);
+}
+
+let curYears=20;
+function onSlider(v){ document.getElementById('sliderVal').textContent=v; loadForecast(parseInt(v)); }
+function setYears(y){ document.getElementById('yearSlider').value=y; document.getElementById('sliderVal').textContent=y; loadForecast(y); }
+
+async function loadForecast(years) {
+  curYears=years;
+  const fl=document.getElementById('forecastAreaLabel'); if(fl) fl.textContent=selectedArea;
+  const r=await fetch(`/api/forecast?area=${encodeURIComponent(selectedArea)}&module=traffic&years=${years}`);
+  const d=await r.json();
+
+  // Chart 1: Base only
+  SC.lineChart('forecastChartBase',d.labels,[{label:'Traffic Index',data:d.base,borderColor:SC.C.gold,backgroundColor:SC.alpha(SC.C.gold,0.18),fill:true}]);
+
+  // Chart 2: All 3 scenarios
+  SC.lineChart('forecastChart',d.labels,[
+    {label:'Pessimistic',data:d.pessimistic,borderColor:SC.alpha(SC.C.danger,0.8),fill:false,borderDash:[4,4]},
+    {label:'Base',data:d.base,borderColor:SC.C.gold,backgroundColor:SC.alpha(SC.C.gold,0.1),fill:true},
+    {label:'Optimistic',data:d.optimistic,borderColor:SC.alpha(SC.C.sageL,0.8),fill:false,borderDash:[4,4]},
+  ]);
+
+  // Chart 3: Year-over-year growth (diff)
+  const growthVals=d.base.slice(1).map((v,i)=>+(v-d.base[i]).toFixed(2));
+  SC.barChart('forecastGrowthChart',d.labels.slice(1),[{data:growthVals,backgroundColor:growthVals.map(v=>SC.alpha(v>3?SC.C.danger:v>1?SC.C.moderate:SC.C.sageL,0.75))}]);
+
+  const fv=d.base[d.base.length-1], ch=(fv-d.base[0]).toFixed(1);
+  const milestoneHtml=Object.entries(d.milestones).slice(0,2).map(([yr,val])=>`
+    <div class="card" style="text-align:center;padding:0.8rem;">
+      <div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);margin-bottom:0.3rem;">${yr}</div>
+      <div style="font-family:var(--font-display);font-size:1.5rem;font-weight:700;color:var(--rose-light);">${val}</div>
+    </div>`).join('');
+  document.getElementById('forecastStats').innerHTML=`
+    <div class="card" style="text-align:center;padding:0.8rem;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);margin-bottom:0.3rem;">NOW (2025)</div><div style="font-family:var(--font-display);font-size:1.5rem;font-weight:700;color:var(--text-bright);">${d.base[0]}</div></div>
+    ${milestoneHtml}
+    <div class="card" style="text-align:center;padding:0.8rem;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);margin-bottom:0.3rem;">GROWTH +${years}yr</div><div style="font-family:var(--font-display);font-size:1.5rem;font-weight:700;color:var(--gold);">+${ch}</div></div>`;
+}
+
+async function getRoutes() {
+  const src=document.getElementById('routeSrc').value, dst=document.getElementById('routeDst').value;
+  const hour=parseFloat(document.getElementById('hour').value)||14;
+  const r=await fetch('/api/route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:src,destination:dst,hour})});
+  const data=await r.json();
+  const el=document.getElementById('routeResults');
+  el.innerHTML=`<div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-dim);margin-bottom:0.8rem;letter-spacing:1px;">${src.toUpperCase()} → ${dst.toUpperCase()}${data.peak_hour?' · ⚡ PEAK HOUR':''}</div>`+
+    data.routes.map(r=>`
+    <div class="route-card ${r.recommended?'best':''}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div class="route-name">${r.recommended?'⭐ ':''} ${r.name}</div>
+        <div style="font-family:var(--font-mono);font-size:0.78rem;color:${r.traffic_pct>66?SC.C.danger:r.traffic_pct>33?SC.C.moderate:SC.C.sageL};">${r.traffic_pct.toFixed(0)}% traffic</div>
+      </div>
+      <div style="font-size:0.75rem;color:var(--text-dim);margin:0.35rem 0;font-family:var(--font-mono);">📍 ${r.roads.join(' → ')}</div>
+      <div class="route-badges">
+        <span class="route-badge">🕐 ${r.time_min} min</span>
+        <span class="route-badge">📏 ${r.distance_km} km</span>
+        <span class="route-badge">🌫 AQI ${r.aqi}</span>
+        <span class="route-badge">🛡 Safety ${r.safety.toFixed(0)}</span>
+        <span class="route-badge">🌊 Flood: ${r.flood_risk}</span>
+        <span class="route-badge">⛽ ${r.fuel_l}L</span>
+      </div>
+      <div style="margin-top:0.4rem;display:flex;gap:0.3rem;flex-wrap:wrap;">${r.tags.map(t=>`<span style="font-size:0.65rem;color:var(--gold);background:rgba(200,150,42,0.1);border:1px solid var(--border-warm);padding:0.1rem 0.4rem;border-radius:3px;">${t}</span>`).join('')}</div>
+    </div>`).join('');
+}
+
+loadAreaComparison(); loadHourly(); loadForecast(20);
+</script>
+{% endblock %}

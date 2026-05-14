@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}Air Quality · Dhaka City AI{% endblock %}
+{% block content %}
+
+<div class="page-hero">
+  <div class="hero-eyebrow">Module 02 — Prediction &amp; Forecasting</div>
+  <h1>Air Quality <span>Index</span></h1>
+  <div class="hero-meta">
+    <span class="hero-tag green">✓ {{ metrics.get('r2','--') }}% R²</span>
+    <span class="hero-tag">16 City Areas</span>
+    <span class="hero-tag">20-Year Forecast</span>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-label">Select City Area</div>
+  <div class="area-selector" id="areaPills">
+    {% for area in areas %}
+    <div class="area-pill {% if loop.first %}selected{% endif %}" onclick="selectArea(this,'{{area}}')">{{ area }}</div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="g2">
+  <div class="card">
+    <div class="card-label">Input Parameters</div>
+    <div class="form-grid">
+<div class="form-group"><label>PM2.5 (µg/m³)</label><input type="number" id="pm25" value="45" step="any"></div>
+<div class="form-group"><label>PM10 (µg/m³)</label><input type="number" id="pm10" value="80" step="any"></div>
+<div class="form-group"><label>NO₂</label><input type="number" id="no2" value="30" step="any"></div>
+<div class="form-group"><label>SO₂</label><input type="number" id="so2" value="15" step="any"></div>
+<div class="form-group"><label>CO (mg/m³)</label><input type="number" id="co_level" value="2.5" step="any"></div>
+<div class="form-group"><label>Ozone</label><input type="number" id="ozone_level" value="60" step="any"></div>
+<div class="form-group"><label>Temp (°C)</label><input type="number" id="temperature" value="32" step="any"></div>
+<div class="form-group"><label>Humidity (%)</label><input type="number" id="humidity" value="65" step="any"></div>
+<div class="form-group"><label>Wind (km/h)</label><input type="number" id="wind_speed" value="8" step="any"></div>
+<div class="form-group"><label>Vehicles</label><input type="number" id="vehicle_count" value="400" step="any"></div>
+    </div>
+    <button class="btn-primary" onclick="runPrediction()" id="predBtn">🌫️ Predict</button>
+  </div>
+  <div>
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-label">Result — <span id="selectedArea">{{ areas[0] }}</span></div>
+      <div class="loading-state" id="loadingState"><div class="spinner"></div><p>Analysing data…</p></div>
+      <div class="placeholder-state" id="placeholderState"><div class="ph-icon">🌫️</div><p>Select an area and click Predict</p></div>
+      <div id="resultPanel" style="display:none;">
+        <div class="result-hero">
+          <div class="result-number" id="resultVal">—</div>
+          <div class="result-label" id="resultLabel">—</div>
+          <div class="result-sub" id="resultConf">—</div>
+        </div>
+        <div id="statusBadgeWrap" style="text-align:center;margin:0.8rem 0;"></div>
+        
+      <div id="advicePanel" style="background:rgba(200,150,42,0.06);border:1px solid var(--border-warm);border-radius:8px;padding:1rem;margin-top:0.8rem;display:none;">
+        <div style="font-family:var(--font-mono);font-size:0.65rem;letter-spacing:2px;color:var(--gold);margin-bottom:0.5rem;">WHAT TO DO</div>
+        <div id="adviceText" style="font-size:0.85rem;color:var(--text-main);line-height:1.6;"></div>
+      </div>
+        <div class="pill-row" id="pillRow" style="justify-content:center;margin-top:0.8rem;"></div>
+      </div>
+    </div>
+    <div class="card" id="probCard" style="display:none;">
+      <div class="card-label">Probability Distribution</div>
+      <div id="probBars"></div>
+    </div>
+  </div>
+</div>
+
+<div class="section-divider">Area Comparison — Air Quality</div>
+<div class="g2">
+  <div class="card">
+    <div class="card-label">Air Quality by Area</div>
+    <div class="chart-wrap" style="height:280px;"><canvas id="areaBarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Area Ranking</div>
+    <table class="area-table">
+      <thead><tr><th>#</th><th>Area</th><th>Score</th><th>Status</th></tr></thead>
+      <tbody id="areaTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="g2" style="margin-top:1.5rem;">
+  <div class="card">
+    <div class="card-label">Hourly Pattern — <span id="hourlyAreaLabel">Area</span></div>
+    <div class="chart-wrap" style="height:220px;"><canvas id="hourlyChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Feature Importance</div>
+    <div id="fiBars"></div>
+  </div>
+</div>
+
+<div class="section-divider">Future Forecast — 10 / 20 Years</div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.2rem;">
+    <div>
+      <div class="card-label" style="margin-bottom:0.3rem;">Air Quality Projection — <span id="forecastAreaLabel" style="color:var(--gold);">Area</span></div>
+      <p style="font-size:0.82rem;color:var(--text-dim);">Trend based on population growth &amp; urban expansion</p>
+    </div>
+    <div style="display:flex;gap:0.5rem;">
+      <button class="btn-ghost active" onclick="loadForecast(10,this)">10 Years</button>
+      <button class="btn-ghost" onclick="loadForecast(20,this)">20 Years</button>
+    </div>
+  </div>
+  
+<div style="margin-bottom:1.5rem;padding:0.8rem;background:rgba(200,150,42,0.06);border-radius:8px;border:1px solid var(--border-warm);">
+  <div style="display:flex;align-items:center;gap:1rem;">
+    <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);white-space:nowrap;">1 yr</span>
+    <input type="range" id="yearSlider" min="1" max="100" value="20" style="flex:1;accent-color:var(--gold);cursor:pointer;" oninput="onSlider(this.value)">
+    <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);white-space:nowrap;">100 yr</span>
+  </div>
+  <div style="text-align:center;margin-top:0.5rem;">
+    <span style="font-family:var(--font-display);font-size:1.4rem;font-weight:700;color:var(--gold-light);" id="sliderVal">20</span>
+    <span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--text-dim);margin-left:0.3rem;">years forecast</span>
+  </div>
+  <div style="display:flex;gap:0.5rem;justify-content:center;margin-top:0.5rem;">
+    <button class="btn-ghost" onclick="setYears(10)">10yr</button>
+    <button class="btn-ghost" onclick="setYears(20)">20yr</button>
+    <button class="btn-ghost" onclick="setYears(30)">30yr</button>
+    <button class="btn-ghost" onclick="setYears(50)">50yr</button>
+  </div>
+</div>
+<div class="g2"><div class="card" style="padding:1rem;"><div class="chart-title">Base + Scenarios</div><div class="chart-wrap" style="height:220px;"><canvas id="forecastChart"></canvas></div></div><div class="card" style="padding:1rem;"><div class="chart-title">Year-over-Year Growth</div><div class="chart-wrap" style="height:220px;"><canvas id="forecastGrowthChart"></canvas></div></div></div>
+  <div class="g3" style="margin-top:1.2rem;" id="forecastStats"></div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+let selectedArea = '{{ areas[0] }}';
+const IMPORTANCE = {{ metrics.get('feature_importance', {}) | tojson }};
+const MC = '#8ec49e';
+
+const B=[{m:50,l:'Good',c:SC.C.sageL},{m:100,l:'Moderate',c:SC.C.moderate},{m:150,l:'Unhealthy(S)',c:'#e8904a'},{m:200,l:'Unhealthy',c:SC.C.danger},{m:999,l:'Hazardous',c:'#ff0044'}];function getBand(v){return B.find(b=>v<=b.m)||B[4];}function showResult(val){const b=getBand(val);document.getElementById('resultVal').textContent=val.toFixed?val.toFixed(1):val;document.getElementById('resultVal').style.color=b.c;document.getElementById('resultLabel').textContent=b.l;document.getElementById('resultConf').textContent='Predicted AQI';document.getElementById('statusBadgeWrap').innerHTML='<span class="status-badge '+(val<100?'safe':val<200?'warn':'danger')+'">'+b.l+'</span>';}
+
+function selectArea(el,area){
+  document.querySelectorAll('.area-pill').forEach(p=>p.classList.remove('selected'));
+  el.classList.add('selected'); selectedArea=area;
+  document.getElementById('selectedArea').textContent=area;
+  ['hourlyAreaLabel','forecastAreaLabel'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=area;});
+  loadAreaComparison(); loadForecast(curYears); loadHourly();
+}
+
+SC.renderFI('fiBars', IMPORTANCE, MC);
+
+async function runPrediction(){
+  const btn=document.getElementById('predBtn');
+  btn.classList.add('loading'); btn.textContent='⏳ Predicting…';
+  document.getElementById('placeholderState').style.display='none';
+  document.getElementById('resultPanel').style.display='none';
+  document.getElementById('loadingState').style.display='block';
+  const probCard=document.getElementById('probCard');
+  if(probCard) probCard.style.display='none';
+  const fields=["pm25", "pm10", "no2", "so2", "co_level", "ozone_level", "temperature", "humidity", "wind_speed", "vehicle_count"];
+  const data={};
+  fields.forEach(f=>{const el=document.getElementById(f);if(el)data[f]=parseFloat(el.value)||0;});
+  try{
+    const res=await SC.predict('/predict/air_quality',data);
+    document.getElementById('loadingState').style.display='none';
+    const pred=res.prediction, conf=res.confidence||'';
+    showResult(typeof pred==='number'?pred:pred, conf);
+    document.getElementById('pillRow').innerHTML=fields.slice(0,4).map(f=>`<div class="pill">${f.replace(/_/g,' ')}: <strong>${data[f]}</strong></div>`).join('');
+    SC.reveal(document.getElementById('resultPanel'));
+    if(res.probabilities){probCard.style.display='block';SC.renderProbs('probBars',res.probabilities);}
+  }catch(e){document.getElementById('loadingState').style.display='none';document.getElementById('placeholderState').style.display='block';}
+  btn.classList.remove('loading'); btn.textContent='🌫️ Predict';
+}
+
+async function loadAreaComparison(){
+  const r=await fetch('/api/area_stats?module=air');
+  const data=await r.json();
+  const sorted=[...data].sort((a,b)=>b.value-a.value);
+  SC.barChart('areaBarChart',sorted.map(d=>d.area),[{data:sorted.map(d=>+d.value.toFixed(1)),backgroundColor:sorted.map(d=>SC.alpha(d.value>66?SC.C.danger:d.value>33?SC.C.moderate:SC.C.sageL,0.75))}]);
+  SC.renderAreaTable('areaTableBody',sorted.map(d=>{return{area:d.area,value:d.value,level:d.value>66?'High':d.value>33?'Medium':'Low',badgeClass:d.value>66?'danger':d.value>33?'warn':'safe'};}));
+}
+
+function loadHourly(){
+  const hours=[...Array(24).keys()];
+  const s=selectedArea.charCodeAt(0);
+  const vals=hours.map(h=>Math.min(100,Math.max(5,30+Math.sin((h-s)*0.4)*25+((s*h)%30))));
+  SC.lineChart('hourlyChart',hours.map(h=>`${h}:00`),[{label:'Index',data:vals.map(v=>+v.toFixed(1)),borderColor:MC,backgroundColor:SC.alpha(MC,0.1),fill:true}]);
+}
+
+let curYears=10;
+async function loadForecast(years,btn){
+  curYears=years;
+  if(btn){document.querySelectorAll('.btn-ghost').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}
+  const fl=document.getElementById('forecastAreaLabel');if(fl)fl.textContent=selectedArea;
+  const r=await fetch(`/api/forecast?area=${encodeURIComponent(selectedArea)}&module=air&years=${years}`);
+  const data=await r.json();
+  SC.lineChart('forecastChart',data.labels,[
+    {label:'Pessimistic',data:data.pessimistic,borderColor:SC.alpha(SC.C.danger,0.7),fill:false,borderDash:[5,5]},
+    {label:'Base Forecast',data:data.base,borderColor:MC,backgroundColor:SC.alpha(MC,0.12),fill:true},
+    {label:'Optimistic',data:data.optimistic,borderColor:SC.alpha(SC.C.sageL,0.7),fill:false,borderDash:[5,5]},
+  ]);
+  const fv=data.base[data.base.length-1],ch=(fv-data.base[0]).toFixed(1);
+  document.getElementById('forecastStats').innerHTML=`
+    <div class="card" style="text-align:center;padding:1rem;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);letter-spacing:2px;margin-bottom:0.3rem;">CURRENT</div><div style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;color:var(--text-bright);">${data.base[0]}</div></div>
+    <div class="card" style="text-align:center;padding:1rem;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);letter-spacing:2px;margin-bottom:0.3rem;">IN ${years} YEARS</div><div style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;color:var(--rose-light);">${fv}</div></div>
+    <div class="card" style="text-align:center;padding:1rem;"><div style="font-size:0.62rem;color:var(--text-dim);font-family:var(--font-mono);letter-spacing:2px;margin-bottom:0.3rem;">GROWTH</div><div style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;color:var(--gold);">+${ch}</div></div>`;
+}
+
+function onSlider(v){document.getElementById('sliderVal').textContent=v;loadForecast(parseInt(v));}
+function setYears(y){document.getElementById('yearSlider').value=y;document.getElementById('sliderVal').textContent=y;loadForecast(y);}
+
+const ADVICE_DATA = {
+  'Good': ['✅ Air is clean — safe for outdoor activities','Great time for morning walks and exercise','Open windows for natural ventilation','Children and elderly can go out safely'],
+  'Moderate': ['⚡ Moderate AQI — sensitive groups take care','Reduce outdoor exercise intensity','Keep windows partially closed','Wear a light mask if outside for long periods'],
+  'Unhealthy for Sensitive': ['⚠ Unhealthy for children, elderly & asthma patients','Limit outdoor time to under 30 minutes','Wear N95 mask outdoors','Use air purifier indoors','Keep windows closed and run AC if available'],
+  'Unhealthy': ['🚨 Unhealthy air — avoid going out','Stay indoors with air purifier running','Wear N95 mask if you must go out','Seek medical advice if breathing difficulty occurs','Cancel outdoor sports and events'],
+  'Very Unhealthy': ['🆘 HAZARDOUS — DO NOT go outside','Seal windows and doors','Emergency medical attention if breathing issues','All outdoor activities cancelled','Check on elderly neighbours'],
+  'Hazardous': ['☠ EMERGENCY LEVEL — Shelter in place','Call 999 if health emergency','All schools and offices should close','N95 mask mandatory if forced to go outside','Drink lots of water and avoid physical exertion']
+};
+
+function showAdvice(val){
+  const keys = Object.keys(ADVICE_DATA);
+  let chosen = keys[keys.length-1];
+  for(const k of keys){if(val===k||val.toString().includes(k)){chosen=k;break;}}
+  const lines = ADVICE_DATA[chosen]||[];
+  const panel = document.getElementById('advicePanel');
+  if(panel){
+    document.getElementById('adviceText').innerHTML=lines.map(l=>`<div style="margin-bottom:0.3rem;">`+l+`</div>`).join('');
+    panel.style.display='block';
+  }
+}
+
+
+loadAreaComparison(); loadHourly(); loadForecast(20);
+</script>
+{% endblock %}
